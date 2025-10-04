@@ -2,7 +2,7 @@ use std::ops::BitOr;
 
 use serde::{Deserialize, Serialize};
 
-use super::flags::CoerceFlag;
+use super::flags::{CoerceFlag, VectorFlag};
 use crate::schema::flags::{FastFlag, IndexedFlag, SchemaFlagList, StoredFlag};
 
 /// Define how an `u64`, `i64`, or `f64` field should be handled by tantivy.
@@ -16,6 +16,8 @@ pub struct NumericOptions {
     stored: bool,
     #[serde(skip_serializing_if = "is_false")]
     coerce: bool,
+    #[serde(skip_serializing_if = "is_false")]
+    vector: bool,
 }
 
 fn is_false(val: &bool) -> bool {
@@ -37,6 +39,8 @@ struct NumericOptionsDeser {
     stored: bool,
     #[serde(default)]
     coerce: bool,
+    #[serde(default)]
+    vector: bool,
 }
 
 impl From<NumericOptionsDeser> for NumericOptions {
@@ -47,6 +51,7 @@ impl From<NumericOptionsDeser> for NumericOptions {
             fast: deser.fast,
             stored: deser.stored,
             coerce: deser.coerce,
+            vector: deser.vector,
         }
     }
 }
@@ -89,6 +94,12 @@ impl NumericOptions {
         self
     }
 
+    /// Returns true iff the field is marked as vector.
+    #[inline]
+    pub fn is_vector(&self) -> bool {
+        self.vector
+    }
+
     /// Set the field as stored.
     ///
     /// Only the fields that are set as *stored* are
@@ -129,6 +140,16 @@ impl NumericOptions {
         self.fast = true;
         self
     }
+
+    /// Set the field as an vector.
+    ///
+    /// Vector fields can be used in vector search (KNN or ANN)
+    #[must_use]
+    pub fn set_vector(mut self) -> Self {
+        self.vector = true;
+        self.fast = true; // indexed vector fields must always be fast fields
+        self
+    }
 }
 
 impl From<()> for NumericOptions {
@@ -145,6 +166,7 @@ impl From<CoerceFlag> for NumericOptions {
             stored: false,
             fast: false,
             coerce: true,
+            vector: false,
         }
     }
 }
@@ -157,6 +179,7 @@ impl From<FastFlag> for NumericOptions {
             stored: false,
             fast: true,
             coerce: false,
+            vector: false,
         }
     }
 }
@@ -169,6 +192,7 @@ impl From<StoredFlag> for NumericOptions {
             stored: true,
             fast: false,
             coerce: false,
+            vector: false,
         }
     }
 }
@@ -181,6 +205,20 @@ impl From<IndexedFlag> for NumericOptions {
             stored: false,
             fast: false,
             coerce: false,
+            vector: false,
+        }
+    }
+}
+
+impl From<VectorFlag> for NumericOptions {
+    fn from(_: VectorFlag) -> Self {
+        NumericOptions {
+            indexed: false,
+            fieldnorms: false,
+            stored: true,
+            fast: true,
+            coerce: false,
+            vector: true,
         }
     }
 }
@@ -190,12 +228,14 @@ impl<T: Into<NumericOptions>> BitOr<T> for NumericOptions {
 
     fn bitor(self, other: T) -> NumericOptions {
         let other = other.into();
+        let is_vector = self.vector | other.vector;
         NumericOptions {
             indexed: self.indexed | other.indexed,
             fieldnorms: self.fieldnorms | other.fieldnorms,
             stored: self.stored | other.stored,
-            fast: self.fast | other.fast,
+            fast: self.fast | other.fast | is_vector,
             coerce: self.coerce | other.coerce,
+            vector: is_vector,
         }
     }
 }
@@ -230,6 +270,7 @@ mod tests {
                 fast: false,
                 stored: false,
                 coerce: false,
+                vector: false,
             }
         );
     }
@@ -249,6 +290,7 @@ mod tests {
                 fast: false,
                 stored: false,
                 coerce: false,
+                vector: false,
             }
         );
     }
@@ -269,6 +311,7 @@ mod tests {
                 fast: false,
                 stored: false,
                 coerce: false,
+                vector: false,
             }
         );
     }
@@ -290,6 +333,7 @@ mod tests {
                 fast: false,
                 stored: false,
                 coerce: false,
+                vector: false,
             }
         );
     }
@@ -312,6 +356,7 @@ mod tests {
                 fast: false,
                 stored: false,
                 coerce: true,
+                vector: false,
             }
         );
     }

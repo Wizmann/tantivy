@@ -228,6 +228,17 @@ impl FieldType {
         matches!(self, FieldType::Date(_))
     }
 
+    /// return true if this field is marked as indexed vector
+    pub fn is_vector(&self) -> bool {
+        match self {
+            FieldType::U64(ref options)
+            | FieldType::I64(ref options)
+            | FieldType::F64(ref options)
+            | FieldType::Bool(ref options) => options.is_vector(),
+            _ => false,
+        }
+    }
+
     /// returns true if the field is indexed.
     pub fn is_indexed(&self) -> bool {
         match *self {
@@ -267,6 +278,11 @@ impl FieldType {
 
     /// returns true if the field is fast.
     pub fn is_fast(&self) -> bool {
+        // vector fields must always be fast fields
+        if self.is_vector() {
+            return true;
+        }
+
         match *self {
             FieldType::Bytes(ref bytes_options) => bytes_options.is_fast(),
             FieldType::Str(ref text_options) => text_options.is_fast(),

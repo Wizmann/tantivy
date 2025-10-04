@@ -31,6 +31,20 @@ pub const INDEXED: SchemaFlagList<IndexedFlag, ()> = SchemaFlagList {
 };
 
 #[derive(Clone)]
+pub struct VectorFlag;
+/// Flag to mark the field as an vector.
+///
+/// An vector field is a numeric field that can be used to store vector data.
+/// This means that the field can be used in a vector search.
+/// The vector flag can only be used when building `NumericOptions` (`u64`, `i64`, `f64` and
+/// `bool` fields).
+/// Vector fields are always fast fields.
+pub const VECTOR: SchemaFlagList<VectorFlag, ()> = SchemaFlagList {
+    head: VectorFlag,
+    tail: (),
+};
+
+#[derive(Clone)]
 pub struct CoerceFlag;
 /// Flag to mark the field as coerced.
 ///
